@@ -1,0 +1,33 @@
+<div id="opening">
+  <header><span class="quick-logo">LOGO_SVG</span>DayByDone</header>
+  <main>
+    <div class="quick-date" id="quick-date"></div>
+    <h1>Дневник</h1>
+    <div id="opening-text" role="status">Открываем записи…</div>
+    <button id="opening-reload" hidden>Повторить</button>
+    <section id="quick" hidden>
+      <button id="quick-new"><span aria-hidden="true">＋</span> Новая запись</button>
+      <form id="quick-form" hidden>
+        <label for="quick-note">Как прошёл день?</label>
+        <textarea
+          id="quick-note"
+          rows="5"
+          maxlength="16000"
+          placeholder="Что получилось сегодня?"
+          required
+        ></textarea>
+        <div class="quick-controls">
+          <button type="button" id="quick-cancel">Отмена</button>
+          <button id="quick-save" disabled>Сохранить</button>
+        </div>
+      </form>
+      <p id="quick-feedback" role="status"></p>
+      <h2>Последние записи</h2>
+      <div id="quick-entries"></div>
+    </section>
+    <footer>
+      <div id="quick-progress" role="status"></div>
+      <button id="quick-full" hidden>Все разделы</button>
+    </footer>
+  </main>
+</div>

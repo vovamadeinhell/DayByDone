@@ -1,0 +1,67 @@
+{
+  "name": "daybydone",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "preview": "vite preview",
+    "test:browser": "node tests/browser.mjs && node tests/journal.mjs && node tests/journey.mjs && node tests/analytics.mjs",
+    "standalone": "node scripts/standalone.mjs",
+    "build:telegram": "tsc --noEmit && vite build --mode telegram",
+    "telegram:status": "tgcloud status",
+    "simulator": "npm run build:telegram && node scripts/simulator.mjs",
+    "test:simulator": "npm run build:telegram && node tests/simulator.mjs",
+    "telegram:login": "zsh scripts/telegram-login.zsh",
+    "build:bot": "tsc --noEmit && vite build --mode bot && node scripts/prepare-bot.mjs",
+    "build:bothost": "tsc --noEmit && node scripts/prepare-bothost.mjs",
+    "telegram:start": "npm run build:bot && node server/main.mjs",
+    "telegram:lhr": "npm run build:bot && node server/main.mjs --localhost-run",
+    "telegram:chat": "node server/main.mjs --chat-only",
+    "telegram:check": "node scripts/telegram-check.mjs",
+    "telegram:backup": "node scripts/telegram-backup.mjs",
+    "test:bot": "npm run build:bot && node tests/telegram-local.mjs",
+    "test:bothost": "node tests/bothost-gigachat.mjs && node tests/bothost-check.mjs && node tests/telegram-local.mjs --bothost",
+    "test:devices": "node tests/launch-devices.mjs",
+    "monitor:check": "node scripts/check-availability.mjs",
+    "test:demo": "node scripts/test-demo.mjs",
+    "build:pages": "npm run build && node scripts/pages.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.2.5",
+    "date-fns": "^4.1.0",
+    "lucide-react": "^0.562.0",
+    "motion": "^12.23.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-is": "^19.2.0",
+    "recharts": "^3.6.0",
+    "zod": "^4.2.1",
+    "zustand": "^5.0.9"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.18",
+    "@tgcloud/cli": "^0.3.0",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.1.2",
+    "playwright": "^1.57.0",
+    "prettier": "^3.7.4",
+    "tailwindcss": "^4.1.18",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.0",
+    "vitest": "^4.0.16"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.16.0"
+  },
+  "description": "Дневник развития с картой достижений, аналитикой и Telegram Mini App",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vovamadeinhell/DayByDone.git"
+  }
+}

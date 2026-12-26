@@ -1,0 +1,135 @@
+#opening {
+  color-scheme: dark;
+  box-sizing: border-box;
+  max-width: 540px;
+  margin: auto;
+  padding: max(20px, env(safe-area-inset-top)) 20px max(30px, env(safe-area-inset-bottom));
+  background: #0b0d12;
+  color: #f5f6fa;
+  font:
+    16px/1.45 -apple-system,
+    BlinkMacSystemFont,
+    system-ui,
+    sans-serif;
+}
+#opening [hidden] {
+  display: none !important;
+}
+#opening * {
+  box-sizing: border-box;
+}
+#opening header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 700;
+  letter-spacing: -0.6px;
+  font-size: 21px;
+}
+#opening .quick-logo,
+#opening .quick-logo svg {
+  display: flex;
+  width: 31px;
+  height: 31px;
+}
+#opening .quick-date {
+  margin-top: 34px;
+  color: #ab97ff;
+  font-size: 14px;
+  font-weight: 600;
+}
+#opening h1 {
+  margin: 4px 0 22px;
+  font-size: 34px;
+  letter-spacing: -1.3px;
+  line-height: 1.15;
+}
+#opening h2 {
+  font-size: 18px;
+  margin: 24px 0 12px;
+  letter-spacing: -0.4px;
+}
+#opening button {
+  display: block;
+  text-align: center;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  width: 100%;
+  border: 0;
+  border-radius: 15px;
+  background: #ac99ff;
+  color: #151125;
+  padding: 13px 10px;
+}
+#opening button:disabled {
+  opacity: 0.52;
+}
+#opening button span {
+  font-size: 22px;
+  line-height: 18px;
+  vertical-align: -1px;
+}
+#opening article,
+#opening form {
+  padding: 16px;
+  margin: 10px 0;
+  border-radius: 18px;
+  background: #171a23;
+  overflow-wrap: anywhere;
+}
+#opening article p {
+  margin: 4px 0 0;
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#opening time,
+#opening-text,
+#opening footer,
+#opening .quick-empty {
+  color: #adb3c4;
+  font-size: 14px;
+}
+#opening label {
+  font-weight: 600;
+}
+#opening textarea {
+  display: block;
+  margin: 12px 0;
+  background: #0b0d12;
+  color: #f5f6fa;
+  border: 1px solid #383b48;
+  border-radius: 12px;
+  width: 100%;
+  padding: 14px;
+  resize: vertical;
+  font: inherit;
+}
+#opening :focus-visible {
+  outline: 2px solid #ab97ff;
+  outline-offset: 2px;
+}
+#opening .quick-controls {
+  display: flex;
+  gap: 8px;
+}
+#opening #quick-cancel,
+#opening #quick-full {
+  color: #c4b7ff;
+  background: #252238;
+}
+#quick-feedback {
+  color: #92dda9;
+  font-size: 14px;
+}
+#opening footer {
+  margin: 24px 0;
+  text-align: center;
+}
+#opening-reload,
+#quick-full {
+  margin-top: 12px;
+}

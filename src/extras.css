@@ -1,0 +1,107 @@
+.pref-link {
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+  padding: 14px 0;
+  line-height: 1.4;
+  font-weight: 650;
+}
+.pref-link svg {
+  color: var(--muted);
+  width: 19px;
+}
+.pref-link svg:last-child {
+  margin-left: auto;
+}
+.pref-link:hover,
+.pref-link:hover svg {
+  color: var(--accent);
+}
+.toggle {
+  font-weight: 650;
+  min-height: 36px;
+}
+.toggle > span:last-child {
+  width: 44px;
+  height: 26px;
+  border-radius: 20px;
+  background: var(--muted);
+  flex: none;
+  padding: 3px;
+}
+.toggle > span:last-child::after {
+  content: '';
+  display: block;
+  background: white;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  transition: transform 0.2s;
+}
+.toggle[aria-checked='true'] > span:last-child {
+  background: var(--btn);
+}
+.toggle[aria-checked='true'] > span:last-child::after {
+  transform: translateX(18px);
+}
+.reminder-days {
+  gap: 4px;
+}
+.reminder-days button {
+  flex: 1;
+  padding: 8px 0;
+}
+.on-progress {
+  display: flex;
+  gap: 5px;
+}
+.on-progress span {
+  height: 4px;
+  flex: 1;
+  background: var(--elevated);
+  border-radius: 8px;
+}
+.on-progress span.active {
+  background: var(--accent);
+}
+.onboarding h2 {
+  font-size: 24px;
+  margin-bottom: 6px;
+}
+.onboarding {
+  padding-bottom: 8px;
+}
+.week-totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.25fr;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+.week-totals span span {
+  display: block;
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--accent);
+}
+.week-line,
+.chat-line {
+  gap: 8px;
+}
+.chat-line {
+  gap: 16px;
+}
+.chat-prompts button {
+  text-align: left;
+  justify-content: flex-start;
+}
+.bubble {
+  align-self: flex-end;
+  border-radius: 16px 16px 4px 16px;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  padding: 12px 16px;
+  max-width: 88%;
+}
+.sheet-body .idea-detail {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}

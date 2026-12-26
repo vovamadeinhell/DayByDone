@@ -1,0 +1,7 @@
+dist/
+output/
+DayByDone.html
+package-lock.json
+dist-telegram/
+.tgcloud/
+dist-bot/
