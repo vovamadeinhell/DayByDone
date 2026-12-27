@@ -5,6 +5,13 @@ export { db } from '../../tests/sdk-db.js'
 
 export const cache = new Store()
 export const kv = new Store()
+// The bot imports the task queue even for ordinary chat messages. Never
+// acknowledge a scheduled reminder when no background worker is running.
+export const tasks = {
+  async enqueue() {
+    throw Error('Background tasks are disabled in the simulator')
+  },
+}
 export class EndpointError extends Error {
   constructor(description, parameters) {
     super(description)
