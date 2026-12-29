@@ -147,7 +147,7 @@ describe('Поля и автосохранение', () => {
     const { data, update } = useApp.getState()
     const read = vi.fn(() => note.text)
     Object.defineProperty(data.entries[0], 'text', { get: read })
-    expect(update({ drafts: { new: note } })).toBe(true)
+    expect(await update({ drafts: { new: note } })).toBe(true)
     await flushCloud()
     expect(call.mock.calls[1][1].patch).toEqual({ draftChanges: { put: { new: note }, drop: [] } })
     expect(read).not.toHaveBeenCalled()
@@ -157,8 +157,8 @@ describe('Поля и автосохранение', () => {
       Object.fromEntries(Array.from({ length: 129 }, (_, i) => [String(i), note])),
     ]) {
       expect(() => validateDrafts(drafts)).toThrow('INVALID_INPUT')
-      expect(update({ drafts })).toBe(false)
+      expect(await update({ drafts })).toBe(false)
     }
-    expect(update({ drafts: {}, entries: [{ ...note, minutes: -1 }] })).toBe(false)
+    expect(await update({ drafts: {}, entries: [{ ...note, minutes: -1 }] })).toBe(false)
   })
 })

@@ -1,6 +1,6 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 await mkdir('output/playwright', { recursive: true })
 const url = process.env.DAYBYDONE_URL || 'http://localhost:5173/'
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined })
@@ -101,16 +101,59 @@ try {
   await click('Закрыть')
   await page.locator('.an-collect').click()
   await capture('portfolio')
+  const includeSources = page.getByRole('checkbox', { name: /Включить источники/ })
+  assert.equal(await includeSources.isChecked(), false)
   await click('Описание проекта для портфолио')
   await click('Собрать текст')
   await capture('edit')
   const area = page.getByRole('textbox', { name: 'Текст для портфолио' })
   const text = await area.inputValue()
   assert.ok(text.includes('Подтверждённый результат'))
-  await area.fill(text + '\nМой комментарий')
+  assert.ok(!text.includes('## Источники'))
+  await click('Назад')
+  await includeSources.check()
+  await click('Собрать текст')
+  const edited = 'Мой комментарий\n' + (await area.inputValue())
+  assert.ok(edited.includes('## Источники\n\n1. '))
+  await area.fill(edited)
+  for (const exit of [
+    () => click('Назад'),
+    () => click('Закрыть'),
+    () => page.keyboard.press('Escape'),
+    () => page.mouse.click(3, 2),
+  ]) {
+    const [message] = await Promise.all([
+      page.waitForEvent('dialog').then(async (dialog) => {
+        await dialog.dismiss()
+        return dialog.message()
+      }),
+      exit(),
+    ])
+    assert.match(message, /Правки в тексте будут потеряны/)
+    assert.equal(await area.inputValue(), edited)
+  }
+  // Keep the test out of the user's clipboard.
+  await page.evaluate(() => {
+    let value = ''
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        async writeText(text) {
+          value = text
+        },
+        async readText() {
+          return value
+        },
+      },
+    })
+  })
+  await click('Копировать')
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), edited)
   const [md] = await Promise.all([page.waitForEvent('download'), click('Markdown')])
   assert.ok(md.suggestedFilename().endsWith('.md'))
+  assert.equal(await readFile(await md.path(), 'utf8'), edited)
+  page.once('dialog', (dialog) => dialog.accept())
   await click('Закрыть')
+  await area.waitFor({ state: 'detached' })
   // Two projects in different months, followed by a month with a solution only.
   await page.evaluate(() => {
     const key = 'daybydone.v1.demo'

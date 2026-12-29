@@ -448,7 +448,7 @@ function MilestoneDetail({ id }: { id: string }) {
   const next = m.kind === 'next'
   const future = m.status === 'future'
   const stamp = m.kind === 'finish' ? data.projects.find((p) => p.name === m.project)?.start : undefined
-  function complete(event: Milestone) {
+  async function complete(event: Milestone) {
     if (!title?.trim()) return
     const e: Entry = {
       ...emptyEntry(),
@@ -458,11 +458,11 @@ function MilestoneDetail({ id }: { id: string }) {
       project: event.project,
     }
     if (
-      !update({
+      !(await update({
         ...changeEntry(data, e.id, e),
         plan: data.plan.filter((t) => t !== event.title),
         dismissed: unique([...data.dismissed, event.title]),
-      })
+      }))
     )
       return
     close()

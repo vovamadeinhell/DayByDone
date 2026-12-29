@@ -2,6 +2,7 @@ import { api, cache, kv, tasks } from 'sdk'
 import { hasReceipt, loadUser, readAIConsent, readUserIfPresent, saveUser } from './repository.js'
 import { analyze } from './intelligence.js'
 import { validEntry, validateData } from './protocol.js'
+import { confirmDraft, manualDraft } from './analysisText.js'
 import { wallClock, summarize, suggestion, normalize, disclaimer } from './botTime.js'
 
 const commands = {
@@ -310,7 +311,10 @@ async function preview(user, state, update, keepFields = false) {
           ? 'Варианты GigaChat для проверки. В черновик они не добавлены.\n' + list(tips, 3)
           : 'GigaChat не предложил новых итогов. Черновик сохранён.'
       } else {
-        state = await writeDraft(user, state, { ...draft, ...fields }, update)
+        const suggested = Object.fromEntries(
+          Object.entries(fields).map(([key, values]) => [key, values.map((_, i) => i)]),
+        )
+        state = await writeDraft(user, state, { ...draft, ...fields, suggested }, update)
         note = 'Разбор GigaChat может содержать ошибки. Разделы можно изменить в приложении.'
       }
     }
@@ -388,7 +392,7 @@ async function compose(user, state, text, update, date) {
       'botdraft',
     )
   // The draft is durable before any call to GigaChat. Only explicit confirmation promotes it to a fact.
-  const draft = pending ? { ...pending, text: combined } : blank(combined, date, update)
+  const draft = pending ? { ...manualDraft(pending), text: combined } : blank(combined, date, update)
   const next = await writeDraft(user, state, draft, update)
   if (mode?.type === 'recall' && mode.step + 1 < prompts.length)
     return question(user, mode.step + 1, next.revision)
@@ -601,10 +605,10 @@ export async function onButton(user, payload, update) {
     const text = previous.text + '\n' + pending.text
     if (text.length > 16000)
       return send(id, 'Вместе тексты длиннее 16 000 знаков. Оставил их в отдельных черновиках.', 'journal')
-    const next = await writeDraft(user, state, { ...previous, text }, update, drafts)
+    const next = await writeDraft(user, state, { ...manualDraft(previous), text }, update, drafts)
     return preview(user, next, update, true)
   }
-  if (action === 'save') return confirm(user, state, pending, update)
+  if (action === 'save') return confirm(user, state, confirmDraft(pending), update)
   if (action === 'edit' || action === 'append') {
     await kv.set(modeKey(id), { type: action, revision }, { ttl: 1800 })
     return send(

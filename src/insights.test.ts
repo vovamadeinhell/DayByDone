@@ -152,6 +152,9 @@ describe('Отчёты', () => {
       const result = portfolioText(sources, data.projects, range, format)
       expect(result).toContain('Добавил CSV')
       expect(result).not.toContain('Стар')
+      expect(result).not.toContain('## Источники')
+      const withDates = portfolioText(sources, data.projects, range, format, true)
+      expect(withDates).toBe(result + '\n\n## Источники\n\n1. 31 января 2024 · Дата решения — 6 февраля 2024')
     }
     expect(entry.solutions).toEqual([])
   })
@@ -204,6 +207,10 @@ describe('Отчёты', () => {
     }
     const result = portfolioText(data.entries, data.projects, range, formats[1])
     expect(result).toContain('[Как удалось справиться?]')
-    expect(result).toContain('### Мой вклад')
+    expect(result).toContain('### Задача\n\n[Какую задачу нужно было решить?]')
+    expect(result).toContain('### Мой вклад\n\n- Настроил сборку')
+    expect(result.match(/Настроил сборку/g)).toHaveLength(1)
+    const withDates = portfolioText(data.entries, data.projects, range, formats[1], true)
+    expect(withDates).toBe(result + '\n\n## Источники\n\n1. 2 января 2025')
   })
 })

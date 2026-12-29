@@ -54,9 +54,22 @@ const entryFields = [
   'pinned',
   'rest',
 ]
+const draftFields = [...entryFields, 'suggested', 'skipped']
+function validSuggestions(e) {
+  return (
+    (e.suggested === undefined ||
+      (fields(e.suggested, items) &&
+        Object.entries(e.suggested).every(([key, indices]) =>
+          list(indices, 32, (i) => Number.isInteger(i) && i >= 0 && i < e[key].length),
+        ))) &&
+    (e.skipped === undefined ||
+      (fields(e.skipped, items) &&
+        Object.values(e.skipped).every((values) => list(values, 32, (s) => str(s)))))
+  )
+}
 export function validEntry(e, draft = false) {
   return (
-    fields(e, entryFields) &&
+    fields(e, draft ? draftFields : entryFields) &&
     id(e.id) &&
     (draft ? str(e.date, 10) : date(e.date)) &&
     str(e.text, 16000) &&
@@ -71,6 +84,7 @@ export function validEntry(e, draft = false) {
     items.every((k) =>
       list(e[k], 32, (v) => str(v, k === 'skills' ? skillLimit : 800) && (draft || !!v.trim())),
     ) &&
+    (!draft || validSuggestions(e)) &&
     (e.questionIds === undefined ||
       (list(e.questionIds, 32, id) &&
         e.questionIds.length === e.questions.length &&

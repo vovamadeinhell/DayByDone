@@ -3,11 +3,12 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MotionConfig, motion } from 'motion/react'
 import { ChartNoAxesColumn, BookOpen, House, Route, Plus, Sparkles, Settings2, UserRound } from 'lucide-react'
-import { useApp, read, write } from './store'
+import { useApp, read, write, startLocal, refreshBrowser } from './store'
 import { type Layer, type Tab, today } from './model'
 import { Toast } from './ui'
 import Home from './Home'
 import { reminderDay } from './reminder'
+import { telegramMode } from './telegram'
 import { useTelegram, CloudStart, SyncStatus } from './Cloud'
 import './shell.css'
 
@@ -109,6 +110,12 @@ function App() {
   useTelegram()
   const { tab, layers, theme, storageError, mode, toast, data, syncState } = useApp()
   useEffect(() => {
+    if (mode === 'telegram' || layers.length) return
+    refreshBrowser()
+    window.addEventListener('storage', refreshBrowser)
+    return () => window.removeEventListener('storage', refreshBrowser)
+  }, [mode, layers.length])
+  useEffect(() => {
     if (mode === 'telegram' || layers.length || !data.profile.reminder) return
     const check = () => {
       if (document.hidden) return
@@ -148,8 +155,9 @@ function App() {
       <main className="wrap contents-main" key={date}>
         {storageError && (
           <p role="alert" className="card">
-            Не удалось открыть локальные данные. Сохранение приостановлено. Проверь доступ к хранилищу
-            браузера.
+            {navigator.locks
+              ? 'Не удалось открыть локальные данные. Сохранение приостановлено. Проверь доступ к хранилищу браузера.'
+              : 'Безопасное сохранение в нескольких вкладках недоступно. Открой дневник по HTTPS в современном браузере.'}
           </p>
         )}
         <Suspense fallback={<Loading />}>
@@ -176,4 +184,5 @@ function App() {
 const mountApp = () => createRoot(document.getElementById('root')!).render(<App />)
 const launch = (window as Window & { dayByDoneMount?: (start: () => void) => void }).dayByDoneMount
 if (import.meta.env.MODE === 'bot' && launch) launch(mountApp)
-else mountApp()
+else if (telegramMode) mountApp()
+else void startLocal().then(mountApp)

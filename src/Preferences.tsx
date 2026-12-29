@@ -222,9 +222,9 @@ export function Onboarding({ step }: { step?: string }) {
   const [profile, edit] = useState(data.profile)
   const [custom, other] = useState(!!profile.profession && !professions.includes(profile.profession))
   const patch = (p: Partial<Profile>) => edit({ ...profile, ...p })
-  function finish(start = false, save = true) {
+  async function finish(start = false, save = true) {
     if (
-      update({
+      await update({
         onboarded: true,
         ...(save
           ? { profile: { ...profile, name: profile.name.trim(), profession: profile.profession.trim() } }
@@ -390,8 +390,8 @@ export function ProfilePanel() {
       footer={
         <button
           className="btn primary w-full"
-          onClick={() => {
-            if (update({ profile: { ...profile, name: name.trim(), profession: profession.trim() } })) {
+          onClick={async () => {
+            if (await update({ profile: { ...profile, name: name.trim(), profession: profession.trim() } })) {
               close()
               toast('Профиль сохранён')
             }
@@ -460,14 +460,14 @@ export function Goals() {
       <div className="stack">
         <form
           className="row"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault()
             if (!name.trim()) return
             if (goals.some((g) => g.title.toLowerCase() === name.trim().toLowerCase())) {
               toast('Такая цель уже есть')
               return
             }
-            if (save([...goals, { title: name.trim(), id: uid() }])) set('')
+            if (await save([...goals, { title: name.trim(), id: uid() }])) set('')
           }}
         >
           <input

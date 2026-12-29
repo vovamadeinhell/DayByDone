@@ -38,6 +38,11 @@ export type Entry = Analysis & {
   pinned: string[]
   rest: boolean
 }
+// Only drafts track unconfirmed rows. Legacy drafts and saved entries are manual.
+export type Draft = Entry & {
+  suggested?: Partial<Record<keyof Analysis, number[]>>
+  skipped?: Partial<Analysis>
+}
 export function emptyEntry(date = today()): Entry {
   return {
     id: uid(),
@@ -104,7 +109,7 @@ export type Data = {
   levels: Record<string, string>
   issues: Record<string, Issue>
   profile: Profile
-  drafts: Record<string, Entry>
+  drafts: Record<string, Draft>
   dismissed: string[]
   plan: string[]
   planSources?: { title: string; entryId: string }[]

@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import type { Data } from './model'
+import { labels, type Data } from './model'
+
+// Set this before the first object schema. Zod's code-generation probe violates the Mini App CSP.
+z.config({ jitless: true })
+
 const s = z.string(),
   list = s.array(),
   bool = z.boolean(),
@@ -25,9 +29,17 @@ export const entrySchema = z.object({
   questionIds: list.optional(),
   next: list,
 })
+const section = z.enum(Object.keys(labels) as (keyof typeof labels)[])
+const draftSchema = entrySchema.extend({
+  links: list,
+  date: s,
+  minutes: z.number(),
+  suggested: z.partialRecord(section, z.number().int().nonnegative().array()).optional(),
+  skipped: z.partialRecord(section, list).optional(),
+})
 export const dataSchema: z.ZodType<Data> = z.object({
   entries: entrySchema.array(),
-  drafts: z.record(s, entrySchema.extend({ links: list, date: s, minutes: z.number() })),
+  drafts: z.record(s, draftSchema),
   levels: z.record(s, s),
   projects: z.array(
     z.object({ name: s, start: date, end: date.optional(), description: s, url: s, manual: bool.optional() }),

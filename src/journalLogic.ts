@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { restoreAnalysisText } from '../tgcloud/lib/analysisText.js'
+import { confirmDraft, manualDraft, restoreAnalysisText } from '../tgcloud/lib/analysisText.js'
 import { normalize as skillKey } from '../tgcloud/lib/botTime.js'
 import { skillLimit } from '../tgcloud/lib/protocol.js'
 import { identifyQuestions } from './journalQuestions'
@@ -77,7 +77,7 @@ export function prepareEntry(draft: Entry, entries: Entry[], projects: Project[]
     return true
   })
   return {
-    ...draft,
+    ...confirmDraft(draft),
     ...fields,
     questions: questions.map((q) => q.title),
     ...(indexed.questionIds && { questionIds: questions.map((q) => q.id) }),
@@ -115,6 +115,8 @@ export function recallDraft(start: Entry, answers: string[]): Entry {
     .map((s) => s.trim())
     .filter(Boolean)
     .join('\n')
+  if (text === start.text) return start
+  start = manualDraft(start)
   return {
     ...start,
     text,

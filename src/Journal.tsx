@@ -636,12 +636,13 @@ function Fragment({ entry }: { entry: Entry }) {
       selected?.rangeCount && text.current?.contains(selected.getRangeAt(0).commonAncestorContainer)
     setFragment(valid ? selected.toString().trim() : entry.text.split(/[.!?\n]/)[0])
   }
-  function add() {
+  async function add() {
     if (unique([...entry.achievements, fragment ?? '']).length === entry.achievements.length) {
       toast('Такое достижение уже есть')
       return
     }
-    if (!fragment || !markEntry(entry, { achievements: [...entry.achievements, fragment.trim()] })) return
+    if (!fragment || !(await markEntry(entry, { achievements: [...entry.achievements, fragment.trim()] })))
+      return
     setFragment(null)
     toast('Достижение добавлено на карту')
   }
@@ -675,9 +676,9 @@ function Fragment({ entry }: { entry: Entry }) {
 
 function Detail({ entry }: { entry: Entry }) {
   const { data, layers, deleteEntry, open, close, toast } = useApp()
-  function remove() {
+  async function remove() {
     if (!window.confirm('Удалить запись и её связи с картой развития? Это нельзя отменить.')) return
-    if (!deleteEntry(entry.id)) return
+    if (!(await deleteEntry(entry.id))) return
     close()
     toast('Запись удалена')
   }

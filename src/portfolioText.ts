@@ -1,4 +1,4 @@
-import { issueKey, unique, type Data, type Entry, type Project } from './model'
+import { issueKey, pretty, unique, type Data, type Entry, type Project } from './model'
 import { normalize, skillNames } from './milestones'
 import { rangeTitle, type Range, type Report } from './insights'
 
@@ -104,7 +104,7 @@ function describe(name: string, group: Source[], project: Project | undefined, f
     case 'Описание проекта для портфолио':
       return write(
         context,
-        '### Задача\n\n' + (tasks[0] || '[Какую задачу нужно было решить?]'),
+        '### Задача\n\n[Какую задачу нужно было решить?]',
         contribution,
         section('Использованные инструменты', skills, 'Какие инструменты пригодились?'),
         challenge,
@@ -153,7 +153,13 @@ function describe(name: string, group: Source[], project: Project | undefined, f
   }
 }
 
-export function portfolioText(entries: Source[], projects: Project[], range: Range, format: OutputFormat) {
+export function portfolioText(
+  entries: Source[],
+  projects: Project[],
+  range: Range,
+  format: OutputFormat,
+  includeSources = false,
+) {
   const groups = new Map<string, Source[]>()
   for (const e of entries) {
     const group = groups.get(e.project) ?? []
@@ -169,5 +175,13 @@ export function portfolioText(entries: Source[], projects: Project[], range: Ran
     ),
   )
   const heading = format === 'Пост для социальных сетей' ? 'Мои итоги' : format
-  return ['# ' + heading, rangeTitle(range), ...descriptions].join('\n\n')
+  const sections = ['# ' + heading, rangeTitle(range), ...descriptions]
+  if (includeSources && entries.length) {
+    const dates = entries.map(({ date, solvedOn }, i) => {
+      const solved = [...new Set(solvedOn)].map((day) => pretty(day)).join(', ')
+      return `${i + 1}. ${pretty(date)}${solved ? ' · Дата решения — ' + solved : ''}`
+    })
+    sections.push('## Источники\n\n' + dates.join('\n'))
+  }
+  return sections.join('\n\n')
 }

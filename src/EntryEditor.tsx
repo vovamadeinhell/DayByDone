@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import {
   type Analysis,
+  type Draft,
   type Entry,
   type Layer,
   emptyEntry,
@@ -26,7 +27,8 @@ import {
   unique,
 } from './model'
 import { identifyQuestions } from './journalQuestions'
-import { keepDraft, projectDraftKey, visibleDraft } from './entryDrafts'
+import { manualDraft } from '../tgcloud/lib/analysisText.js'
+import { analyzeDraft, editDraft, keepDraft, projectDraftKey, visibleDraft } from './entryDrafts'
 import { disclaimer } from './ai'
 import { Sheet } from './ui'
 import { useApp } from './store'
@@ -44,7 +46,7 @@ import {
   validateDraft,
 } from './journalLogic'
 
-type Edit = { entry: Entry; patch: (values: Partial<Entry>) => void }
+type Edit = { entry: Entry; patch: (values: Partial<Entry>, removed?: number) => void }
 const moods = ['Вдохновение', 'Радость', 'Спокойствие', 'Усталость', 'Грусть', 'Тревога']
 
 function ContextFields({ entry, patch }: Edit) {
@@ -187,11 +189,11 @@ function Review({ entry, patch, withAI }: Edit & { withAI: boolean }) {
       </details>
       {sections.map((key) => {
         const set = (list: string[], removed?: number) => {
-          if (key !== 'questions') return patch({ [key]: list })
+          if (key !== 'questions') return patch({ [key]: list }, removed)
           const ids = entry.questions.map((_, i) => questionId(entry, i))
           if (removed !== undefined) ids.splice(removed, 1)
           else if (list.length > ids.length) ids.push(uid())
-          patch({ questions: list, questionIds: ids })
+          patch({ questions: list, questionIds: ids }, removed)
         }
         const items = entry[key]
         return (
@@ -242,14 +244,22 @@ function Review({ entry, patch, withAI }: Edit & { withAI: boolean }) {
   )
 }
 
-function Recall({ entry, patch, finish }: Edit & { finish: () => void }) {
+function Recall({
+  entry,
+  replace,
+  finish,
+}: {
+  entry: Draft
+  replace: (draft: Draft) => void
+  finish: () => void
+}) {
   const [index, setIndex] = useState(0)
   const [base] = useState(entry)
   const [answers, setAnswers] = useState(() => prompts.map(() => ''))
   function change(answer: string) {
     const values = answers.map((s, i) => (index === i ? answer : s))
     setAnswers(values)
-    patch(recallDraft(base, values))
+    replace(recallDraft(base, values))
   }
   const next = () => (index < prompts.length - 1 ? setIndex(index + 1) : finish())
   return (
@@ -300,7 +310,7 @@ function Recall({ entry, patch, finish }: Edit & { finish: () => void }) {
 }
 
 export function EntryEditor({ panel, id, project }: Layer) {
-  const { data, saveEntry, close, open, toast, update } = useApp()
+  const { data, saveEntry, close, open, toast, saveDraft } = useApp()
   const standalone = panel === 'achievement'
   const original = useMemo(
     () => (id ? data.entries.find((e) => e.id === (id.startsWith('draft:') ? id.slice(6) : id)) : undefined),
@@ -316,18 +326,19 @@ export function EntryEditor({ panel, id, project }: Layer) {
     if (requestedDate && current && current.date !== requestedDate) return 'day:' + requestedDate
     return 'new'
   })
-  const [entry, setEntry] = useState(() => {
+  const [entry, setEntry] = useState<Draft>(() => {
     const source = visibleDraft(data.drafts, key) ??
       original ?? { ...emptyEntry(requestedDate), project: project ?? '' }
     const initial = identifyQuestions(source, original)
     return telegramMode && !standalone ? repairAnalysis(initial) : initial
   })
   const [view, setView] = useState<'write' | 'review' | 'recall'>(panel === 'recall' ? 'recall' : 'write')
-  const [beforeAnalysis, setBeforeAnalysis] = useState<(Analysis & Pick<Entry, 'questionIds'>) | null>(null)
-  const withAI = beforeAnalysis !== null
+  const withAI = !!entry.suggested
+  const latest = useRef(entry)
+  const autosave = useRef<Promise<boolean> | null>(null)
   const [showDay, setShowDay] = useState(false)
   const [error, setError] = useState('')
-  const [pending, setPending] = useState(false)
+  const [pending, setPending] = useState('')
   const [draftFailed, setDraftFailed] = useState(false)
   const title = entry.achievements[0] ?? ''
   const hasDay = useMemo(
@@ -341,23 +352,22 @@ export function EntryEditor({ panel, id, project }: Layer) {
   useLayoutEffect(() => {
     ref.current?.closest('.sheet-body')?.scrollTo({ top: 0 })
   }, [view])
-  function patch(fields: Partial<Entry>) {
+  function patch(fields: Partial<Entry>, removed?: number) {
+    replace(editDraft(latest.current, fields, removed))
+  }
+  function replace(changed: Draft) {
     setError('')
-    const changed = { ...entry, ...fields }
+    latest.current = changed
     setEntry(changed)
     if (skillError(changed.skills)) {
       setDraftFailed(true)
       return
     }
     const draft = { ...changed, skills: changed.skills.map((s) => s.trim()) }
-    const drafts = { ...useApp.getState().data.drafts }
-    if (keepDraft(key, draft)) drafts[key] = draft
-    else if (Object.hasOwn(drafts, key)) delete drafts[key]
-    else {
-      setDraftFailed(false)
-      return
-    }
-    setDraftFailed(!update({ drafts }))
+    autosave.current = saveDraft(key, keepDraft(key, draft) ? draft : undefined)
+    void autosave.current.then((ok) => {
+      if (latest.current === changed) setDraftFailed(!ok)
+    })
   }
   function validate() {
     if (standalone && !title.trim()) {
@@ -373,42 +383,22 @@ export function EntryEditor({ panel, id, project }: Layer) {
     if (analyze) {
       let result: Analysis
       if (pending) return
-      if (telegramMode) setPending(true)
+      if (telegramMode) setPending('GigaChat разбирает запись…')
       try {
         result = await assistant.analyze(entry.text)
-        if (!ref.current) return
+        if (!ref.current || latest.current !== entry) return
       } catch (e) {
         setError(describeError(e) + ' Можно сохранить без ИИ и повторить разбор при редактировании.')
         return
       } finally {
-        setPending(false)
+        setPending('')
       }
       if (!data.profile.ideas) result.next = []
-      const fields = {} as Analysis
-      for (const section of sections) fields[section] = unique([...entry[section], ...result[section]])
-      const existing = new Set(
-        entry.questions.map((q) =>
-          q
-            .trim()
-            .toLowerCase()
-            .replace(/[.!?]+$/, ''),
-        ),
-      )
-      const additions = fields.questions.filter((q) => !existing.has(q.toLowerCase().replace(/[.!?]+$/, '')))
-      patch({
-        ...fields,
-        questions: [...entry.questions, ...additions],
-        questionIds: [...(entry.questionIds ?? []), ...additions.map(() => uid())],
-      })
-      if (!beforeAnalysis) {
-        const backup = {} as Analysis
-        for (const section of sections) backup[section] = entry[section]
-        setBeforeAnalysis({ ...backup, questionIds: entry.questionIds })
-      }
+      replace(analyzeDraft(entry, result))
     }
     setView('review')
   }
-  function save() {
+  async function save() {
     if (!validate()) return
     const prepared = prepareEntry(
       standalone ? { ...entry, text: entry.text.trim() || title } : entry,
@@ -427,18 +417,22 @@ export function EntryEditor({ panel, id, project }: Layer) {
       !window.confirm('Удалить вопрос вместе с сохранённым статусом, решением и напоминанием?')
     )
       return
-    if (!saveEntry(prepared)) return
+    setPending('Сохраняем запись…')
+    const ok = await saveEntry(prepared)
+    setPending('')
+    if (!ok || !ref.current || latest.current !== entry) return
     close()
     if (hasDay && showDay) open('entry', entry.date)
     toast(
       standalone ? 'Достижение добавлено на карту' : original ? 'Изменения сохранены' : 'Запись сохранена',
     )
   }
-  function clearDraft() {
+  async function clearDraft() {
     if (!window.confirm('Удалить черновик? Несохранённые изменения будут потеряны.')) return
-    const drafts = { ...data.drafts }
-    delete drafts[key]
-    if (!update({ drafts })) return
+    setPending('Удаляем черновик…')
+    const ok = await saveDraft(key)
+    setPending('')
+    if (!ok || !ref.current || latest.current !== entry) return
     close()
     toast('Черновик удалён')
   }
@@ -513,20 +507,24 @@ export function EntryEditor({ panel, id, project }: Layer) {
       </div>
     ) : undefined
   return (
-    <Sheet title={sheetTitle} footer={pending ? <p role="status">GigaChat разбирает запись…</p> : footer}>
-      <div ref={ref} inert={pending} className="stack jd-editor">
+    <Sheet title={sheetTitle} footer={pending ? <p role="status">{pending}</p> : footer}>
+      <div ref={ref} inert={!!pending} className="stack jd-editor">
+        {draftFailed && !skillError(entry.skills) && (
+          <p role="alert" className="small">
+            Изменения черновика не сохранены. Скопируй текст перед закрытием.
+          </p>
+        )}
         {view === 'recall' ? (
-          <Recall {...editor} finish={() => setView('write')} />
+          <Recall entry={entry} replace={replace} finish={() => setView('write')} />
         ) : view === 'review' ? (
           <>
             <Review {...editor} withAI={withAI} />
-            {beforeAnalysis && (
+            {withAI && (
               <button
                 type="button"
                 className="btn ghost"
                 onClick={() => {
-                  patch(beforeAnalysis)
-                  setBeforeAnalysis(null)
+                  replace(manualDraft(entry))
                   setView('write')
                 }}
               >
@@ -597,7 +595,9 @@ export function EntryEditor({ panel, id, project }: Layer) {
                 type="button"
                 disabled={!saved}
                 className="btn small ghost"
-                onClick={() => {
+                onClick={async () => {
+                  if (autosave.current && !(await autosave.current)) return
+                  if (!ref.current || latest.current !== entry || !keepDraft(key, entry)) return
                   close()
                   toast('Черновик сохранён')
                 }}

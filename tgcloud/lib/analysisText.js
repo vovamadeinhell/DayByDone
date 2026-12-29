@@ -15,6 +15,21 @@ function encoded(s) {
   return /^(?:\{|\[\s*(?:\{|"|\]|object Object\])|"\s*\{|\x60{3}(?:json)?\s*\{)/i.test(s)
 }
 
+// Confirmation promotes all remaining rows to user-owned data. Changing the
+// source or cancelling a review keeps only the user's own rows and their IDs.
+export function confirmDraft({ suggested, skipped, ...entry }) {
+  return entry
+}
+export function manualDraft(draft) {
+  const entry = confirmDraft(draft)
+  for (const [section, indices] of Object.entries(draft.suggested ?? {})) {
+    const keep = (_, i) => !indices.includes(i)
+    entry[section] = draft[section].filter(keep)
+    if (section === 'questions' && draft.questionIds) entry.questionIds = draft.questionIds.filter(keep)
+  }
+  return entry
+}
+
 // Only repair recognizable, encoded items. Keep unrelated user text verbatim.
 export function restoreAnalysisText(section, text) {
   return encoded(text.trim()) ? (analysisText(section, text) ?? text) : text

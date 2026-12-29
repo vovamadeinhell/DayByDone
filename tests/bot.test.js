@@ -232,6 +232,20 @@ describe('Личные сообщения Telegram', () => {
     await tap(button('Сохранить'))
     expect((await loadUser(alice)).data.entries).toEqual([draft])
   })
+  it('замена текста чата снимает предыдущие автоподсказки до сохранения и запроса к ИИ', async () => {
+    await setup({ ai: true })
+    analyze
+      .mockResolvedValueOnce({ tasks: ['Старый макет'], achievements: ['Готово'] })
+      .mockRejectedValueOnce(Error('AI_TIMEOUT'))
+    await say('Опубликовал старый макет')
+    expect((await loadUser(alice)).data.drafts.bot.tasks).toEqual(['Старый макет'])
+    await tap(button('Редактировать'))
+    await say('Другой текст')
+    await tap(button('Сохранить'))
+    const { entries } = (await loadUser(alice)).data
+    expect(entries).toMatchObject([{ text: 'Другой текст', tasks: [], achievements: [] }])
+    expect(entries[0]).not.toHaveProperty('suggested')
+  })
   it('после сбоя ИИ и правки Mini App получает только заменённый текст без предложенных вариантов', async () => {
     await setup({ ai: true, aiProvider: 'cloudru' })
     const original = 'Тест через чат. Повторная проверка черновика после исправлений.'

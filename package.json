@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "preview": "vite preview",
-    "test:browser": "node tests/browser.mjs && node tests/journal.mjs && node tests/journey.mjs && node tests/analytics.mjs",
+    "test:browser": "node tests/browser.mjs && node tests/journal.mjs && node tests/journey.mjs && node tests/analytics.mjs && node tests/tabs.mjs",
     "standalone": "node scripts/standalone.mjs",
     "build:telegram": "tsc --noEmit && vite build --mode telegram",
     "telegram:status": "tgcloud status",

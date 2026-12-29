@@ -110,7 +110,7 @@ function ProjectForm({ source, done }: { source?: Project; done: () => void }) {
   const conflict = !source && data.projects.some((p) => normalize(p.name) === normalize(draft.name))
   const validURL = !draft.url.trim() || urlSchema.safeParse(draft.url.trim()).success
   const validDate = z.iso.date().safeParse(draft.start).success && draft.start <= max
-  const save = () => {
+  const save = async () => {
     if (!validURL || !validDate || conflict || !draft.name.trim()) return
     const p: Project = {
       ...draft,
@@ -120,11 +120,11 @@ function ProjectForm({ source, done }: { source?: Project; done: () => void }) {
       url: draft.url.trim(),
     }
     if (
-      !update({
+      !(await update({
         projects: source
           ? data.projects.map((old) => (old.name === source.name ? p : old))
           : [p, ...data.projects],
-      })
+      }))
     )
       return
     done()
@@ -255,13 +255,13 @@ export function ProjectDetail({ name }: { name: string }) {
   const entries = data.entries.filter((e) => e.project === name)
   const skills = allSkills(entries)
   const tasks = groupedEvents(entries, 'tasks')
-  function toggle() {
+  async function toggle() {
     if (
-      !update({
+      !(await update({
         projects: data.projects.map((item) =>
           item.name === name ? { ...item, end: p.end ? undefined : today(), manual: true } : item,
         ),
-      })
+      }))
     )
       return
     show(false)
@@ -349,9 +349,9 @@ export function ProjectDetail({ name }: { name: string }) {
             </button>
             <button
               className="btn ghost danger"
-              onClick={() => {
+              onClick={async () => {
                 if (!window.confirm('Удалить пустой проект с карты?')) return
-                if (!update({ projects: data.projects.filter((item) => item.name !== name) })) return
+                if (!(await update({ projects: data.projects.filter((item) => item.name !== name) }))) return
                 close()
                 toast('Проект удалён')
               }}
@@ -466,10 +466,12 @@ export function SkillDetail({ name }: { name: string }) {
         {saved !== level && (
           <button
             className="btn"
-            onClick={() => {
+            onClick={async () => {
               const levels = { ...data.levels }
               delete levels[levelKey]
-              if (!update({ levels: level.trim() ? { ...levels, [canonical]: level.trim() } : levels }))
+              if (
+                !(await update({ levels: level.trim() ? { ...levels, [canonical]: level.trim() } : levels }))
+              )
                 return
               setLevel(level.trim())
               toast(level.trim() ? 'Уровень сохранён' : 'Уровень удалён')
@@ -555,8 +557,8 @@ function Question({ item }: { item: ReturnType<typeof getQuestions>[number] }) {
     }
     write({ ...issue, remind: date }, 'Напоминание сохранено')
   }
-  function write(next: Issue, message: string) {
-    if (!update({ issues: { ...data.issues, [id]: next } })) return
+  async function write(next: Issue, message: string) {
+    if (!(await update({ issues: { ...data.issues, [id]: next } }))) return
     setMode(undefined)
     toast(message)
   }

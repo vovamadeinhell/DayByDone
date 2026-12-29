@@ -56,6 +56,10 @@ const patterns = [
   [/пров[её]л урок/, 'Преподавание'],
   [/тестиров|протестир/, 'Тестирование'],
 ] as const
+// Keep the scope of questions and conditions across commas and conjunctions.
+const uncertain = /\?(?=$|[\s?!.,;»”")])|(?:^|[^\p{L}\p{N}])(?:если|бы|ли|при условии)(?![\p{L}\p{N}])/iu
+const negated = /(?:^|[^\p{L}\p{N}])не(?![\p{L}\p{N}]|\s+только\s)/iu
+
 function analyze(text: string): Analysis {
   const result: Analysis = {
     tasks: [],
@@ -67,29 +71,36 @@ function analyze(text: string): Analysis {
     solutions: [],
     next: [],
   }
-  const lower = text.toLowerCase()
-  const words = lower.split(/[^a-z0-9.]+/).map((w) => w.replace(/\.$/, ''))
-  result.skills.push(
-    ...familiarSkills.filter((s) =>
-      s.includes(' ') ? lower.includes(s.toLowerCase()) : words.includes(s.toLowerCase()),
-    ),
-  )
-  for (const [re, skill] of patterns) if (re.test(lower)) result.skills.push(skill)
-  const parts = text.split(
-    /(?:[.!?;]+(?=\s|$)|\n+|,\s*(?:но|зато|а ещё)\s+|(?:, | и )(?=(?:научил|изучил|узнал|решил|понял|завтра|исправил|сделал|не успел|закончил)))/i,
-  )
+  const skillSources: string[] = []
+  const sentences = text.replace(/([.!?;])\s+/g, '$1\n').split(/\n+/)
+  const parts = sentences.flatMap((sentence) => {
+    if (uncertain.test(sentence)) return [sentence]
+    return sentence.split(
+      /,\s*(?:но|зато|а ещё)\s+|(?:,\s+|\s+и\s+)(?=(?:научил|изучил|узнал|решил|понял|завтра|исправил|сделал|не\s|закончил))/i,
+    )
+  })
   for (const sentence of parts) {
-    const line = sentence.trim().replace(/^[-•]\s*/, '')
+    const line = sentence
+      .trim()
+      .replace(/^[-•]\s*/, '')
+      .replace(/[.!;]+$/, '')
+      .trim()
     if (!line) continue
     const item = line[0].toUpperCase() + line.slice(1)
-    if (/завтра|планирую|хочу |предстоит|следующи[йм] шаг|нужно будет/i.test(line)) result.next.push(item)
-    else if (
-      /не (успел|смог|получ|закончил|работает|решил|вышло|удалось|сделал|готов)|остал[оаи]|пока не|ещ[ёе] нужно|непонятно|отложил|застрял|^как /i.test(
-        line,
-      )
-    )
+    if (
+      uncertain.test(line) ||
+      negated.test(line) ||
+      /остал[оаи]|ещ[ёе] нужно|непонятно|отложил|застрял|^как /i.test(line)
+    ) {
       result.questions.push(item)
-    else if (
+      continue
+    }
+    if (/завтра|планирую|хочу |предстоит|следующи[йм] шаг|нужно будет/i.test(line)) {
+      result.next.push(item)
+      continue
+    }
+    skillSources.push(line)
+    if (
       /исправил|решил (?:проблем|вопрос|ошибк)|починил|устранил|разобрался с ошиб|удалось решить/i.test(line)
     )
       result.solutions.push(item)
@@ -110,6 +121,14 @@ function analyze(text: string): Analysis {
     )
       result.tasks.push(item)
   }
+  const lower = skillSources.join(' ').toLowerCase()
+  const words = lower.split(/[^a-z0-9.]+/).map((w) => w.replace(/\.$/, ''))
+  result.skills.push(
+    ...familiarSkills.filter((s) =>
+      s.includes(' ') ? lower.includes(s.toLowerCase()) : words.includes(s.toLowerCase()),
+    ),
+  )
+  for (const [re, skill] of patterns) if (re.test(lower)) result.skills.push(skill)
   for (const key of Object.keys(result) as (keyof Analysis)[]) result[key] = unique(result[key])
   return result
 }

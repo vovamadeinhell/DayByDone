@@ -13,7 +13,7 @@ export function exportFile(content: string) {
 }
 
 export function useTelegram() {
-  const { tab, layers, syncState } = useApp()
+  const { tab, layers, syncState, portfolioDirty } = useApp()
   const [sdk, setSdk] = useState(() => telegram())
   const canGoBack = tab !== 'home' || layers.length > 0
   useEffect(() => {
@@ -61,9 +61,10 @@ export function useTelegram() {
     if (!telegramMode) return
     const app = sdk
     if (!app?.isVersionAtLeast('6.2')) return
-    if (['saving', 'failed', 'conflict'].includes(syncState)) app.enableClosingConfirmation()
+    if (portfolioDirty || ['saving', 'failed', 'conflict'].includes(syncState))
+      app.enableClosingConfirmation()
     else app.disableClosingConfirmation()
-  }, [syncState, sdk])
+  }, [syncState, sdk, portfolioDirty])
 }
 
 export function DocumentLinks() {

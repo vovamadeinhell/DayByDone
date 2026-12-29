@@ -1,12 +1,23 @@
 import { create } from 'zustand'
-import { demoData, freshData } from './demo'
+import { freshData } from './demo'
+import {
+  loadLocal,
+  locked,
+  merge,
+  prefix,
+  refreshLocal,
+  unchanged,
+  writeLocal,
+  type Change,
+  type LocalMode,
+} from './browserDiary'
 import { type Data, type Entry, type Layer, type Panel, type Tab, issueKey, questionId, today } from './model'
 import { restoreAnalysisText } from '../tgcloud/lib/analysisText.js'
 import { identifyQuestions } from './journalQuestions'
-import { dataSchema, entrySchema } from './validation'
+import { entrySchema } from './validation'
 import { telegramMode, DiarySync, snapshot, navigateFromBot, type SyncState, type Welcome } from './telegram'
 import { skillLimit, validateData, validateDrafts } from '../tgcloud/lib/protocol.js'
-type Mode = 'demo' | 'personal'
+type Mode = LocalMode
 let sync: DiarySync | undefined
 export async function flushCloud() {
   if (!sync) throw Error('UNAVAILABLE')
@@ -86,9 +97,11 @@ type App = {
   layers: Layer[]
   message: string
   storageError: boolean
-  update: (patch: Partial<Data>) => boolean
-  saveEntry: (entry: Entry) => boolean
-  deleteEntry: (id: string) => boolean
+  portfolioDirty: boolean
+  update: (patch: Partial<Data>) => Promise<boolean>
+  saveDraft: (key: string, draft?: Data['drafts'][string]) => Promise<boolean>
+  saveEntry: (entry: Entry) => Promise<boolean>
+  deleteEntry: (id: string) => Promise<boolean>
   open: (panel: Panel, target?: string | { project: string }) => void
   close: () => void
   go: (tab: Tab) => void
@@ -96,7 +109,6 @@ type App = {
   switchMode: (mode: Mode, reset?: boolean) => void
   setTheme: (theme: Theme) => void
 }
-const prefix = 'daybydone.v1.'
 export function read(key: string) {
   if (typeof window === 'undefined') return null
   try {
@@ -114,17 +126,65 @@ export function write(key: string, value: string) {
     return false
   }
 }
-function load(mode: Mode) {
-  const raw = read(mode)
-  if (raw !== null) {
+const storageMessage = 'Не удалось сохранить. Проверь свободное место и доступ к хранилищу.'
+const conflict =
+  'Дневник изменился в другой вкладке. Скопируй свои правки и обнови страницу перед сохранением.'
+
+let pendingWrites = 0
+
+function warnWhileSaving(event: BeforeUnloadEvent) {
+  event.preventDefault()
+  event.returnValue = true
+}
+
+async function commit(change: Change) {
+  const { mode, data, syncState, toast } = useApp.getState()
+  if (mode === 'telegram') {
+    if (!sync || syncState === 'deleted') return false
+    const patch = change(data, data)
+    if (!patch) return false
+    const merged = merge(data, patch)
+    const draftOnly = Object.keys(patch).length === 1 && Object.hasOwn(patch, 'drafts')
     try {
-      return { data: dataSchema.parse(JSON.parse(raw)), storageError: false }
+      if (draftOnly) validateDrafts(merged.drafts)
+      else validateData(merged)
     } catch {
-      return { data: freshData(), storageError: true }
+      toast(`Проверь данные. До 16 000 знаков в записи, ${skillLimit} в навыке и 800 в остальных пунктах.`)
+      return false
+    }
+    useApp.setState({ data: merged })
+    sync.schedule(merged, draftOnly)
+    return true
+  }
+  if (++pendingWrites === 1) window.addEventListener('beforeunload', warnWhileSaving)
+  try {
+    return await locked(() => {
+      const current = useApp.getState()
+      if (current.mode !== mode || current.storageError) {
+        toast(storageMessage)
+        return false
+      }
+      const next = writeLocal(mode, current.data, change)
+      if (!next) {
+        toast(conflict)
+        return false
+      }
+      useApp.setState({ data: next })
+      return true
+    })
+  } catch {
+    toast(storageMessage)
+    return false
+  } finally {
+    if (--pendingWrites === 0) {
+      window.removeEventListener('beforeunload', warnWhileSaving)
+      refreshBrowser()
     }
   }
-  const data = mode === 'demo' ? demoData() : freshData()
-  return { data, storageError: !write(mode, JSON.stringify(data)) }
+}
+
+function changeSavedEntry(id: string, entry?: Entry) {
+  return commit((latest, base) => (unchanged(latest, base, id) ? changeEntry(latest, id, entry) : null))
 }
 
 export function changeEntry(data: Data, id: string, next?: Entry): Partial<Data> {
@@ -187,7 +247,9 @@ export const useApp = create<App>((set, get) => ({
   hideIdea(title) {
     set((s) => ({ hidden: [...s.hidden, title] }))
   },
-  ...(telegramMode ? { data: freshData(), storageError: false } : load(initial)),
+  data: freshData(),
+  storageError: false,
+  portfolioDirty: false,
   mode: telegramMode ? 'telegram' : initial,
   syncState: telegramMode ? 'opening' : 'ready',
   aiAvailable: false,
@@ -201,50 +263,41 @@ export const useApp = create<App>((set, get) => ({
     write('theme', theme)
   },
   update(patch) {
-    const { data, mode, storageError, toast } = get()
-    const merged = { ...data, ...patch }
-    if (merged.planSources?.length && (patch.entries || patch.plan)) {
-      const remain = merged.planSources.filter(
-        (s) => merged.plan.includes(s.title) && merged.entries.some((e) => e.id === s.entryId),
-      )
-      if (remain.length !== merged.planSources.length) merged.planSources = remain
-    }
-    if (mode === 'telegram') {
-      if (!sync || get().syncState === 'deleted') return false
-      const draftOnly = Object.keys(patch).length === 1 && Object.hasOwn(patch, 'drafts')
-      try {
-        if (draftOnly) validateDrafts(merged.drafts)
-        else validateData(merged)
-      } catch {
-        toast(`Проверь данные. До 16 000 знаков в записи, ${skillLimit} в навыке и 800 в остальных пунктах.`)
-        return false
-      }
-      set({ data: merged })
-      sync.schedule(merged, draftOnly)
-      return true
-    }
-    if (storageError || !write(mode, JSON.stringify(merged))) {
-      toast('Не удалось сохранить. Проверь свободное место и доступ к хранилищу.')
-      return false
-    }
-    set({ data: merged })
-    return true
+    const expected = get().data
+    return commit((latest) => (latest === expected ? patch : null))
   },
-  saveEntry(entry) {
+  saveDraft(key, draft) {
+    return commit((latest, base) => {
+      const id = draft?.id ?? base.drafts[key]?.id ?? key
+      if (!unchanged(latest, base, id, key)) return null
+      const drafts = { ...latest.drafts }
+      if (draft) drafts[key] = draft
+      else delete drafts[key]
+      return { drafts }
+    })
+  },
+  async saveEntry(entry) {
     if (!entrySchema.safeParse(entry).success || entry.date > today()) {
       get().toast('Проверь дату, ссылки и время записи')
       return false
     }
-    return get().update(changeEntry(get().data, entry.id, entry))
+    return changeSavedEntry(entry.id, entry)
   },
   deleteEntry(id) {
-    return get().update(changeEntry(get().data, id))
+    return changeSavedEntry(id)
   },
   open(panel, target) {
     const layer = typeof target === 'object' ? { panel, project: target.project } : { panel, id: target }
     set((s) => ({ message: '', layers: [...s.layers, layer] }))
   },
   close() {
+    const { layers, portfolioDirty } = get()
+    if (
+      layers.at(-1)?.panel === 'portfolio' &&
+      portfolioDirty &&
+      !window.confirm('Закрыть портфолио? Правки в тексте будут потеряны.')
+    )
+      return
     set((s) => ({ layers: s.layers.slice(0, -1) }))
   },
   go(tab) {
@@ -258,20 +311,42 @@ export const useApp = create<App>((set, get) => ({
     set({ message })
     notice = setTimeout(() => set({ message: '' }), 3400)
   },
-  switchMode(mode, reset = false) {
+  async switchMode(mode, reset = false) {
     if (telegramMode) return
-    if (reset) {
-      try {
-        localStorage.removeItem(prefix + mode)
-        localStorage.removeItem(prefix + 'reminded.' + mode)
-      } catch {
-        get().toast('Нет доступа к хранилищу')
-        return
-      }
+    try {
+      await locked(() => {
+        const data = loadLocal(mode, reset)
+        if (!data) return get().toast(conflict)
+        set({ data, mode, hidden: [], storageError: false })
+        write('mode', mode)
+        get().go('home')
+        if (mode === 'personal' && !data.onboarded) get().open('onboarding')
+      })
+    } catch {
+      get().toast(storageMessage)
     }
-    set({ ...load(mode), mode, hidden: [] })
-    write('mode', mode)
-    get().go('home')
-    if (mode === 'personal' && !get().data.onboarded) get().open('onboarding')
   },
 }))
+
+export async function startLocal() {
+  try {
+    await locked(() => {
+      const data = loadLocal(initial)
+      if (data) useApp.setState({ data })
+    })
+  } catch {
+    useApp.setState({ storageError: true })
+  }
+}
+
+// Never replace an editor's base revision under a form the user is filling in.
+export function refreshBrowser() {
+  const { mode, layers } = useApp.getState()
+  if (mode === 'telegram' || layers.length || pendingWrites) return
+  try {
+    const data = refreshLocal(mode)
+    if (data) useApp.setState({ data, storageError: !navigator.locks })
+  } catch {
+    useApp.setState({ storageError: true })
+  }
+}

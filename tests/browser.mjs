@@ -30,7 +30,11 @@ const shot = async (name) => {
 }
 const read = () =>
   p.evaluate(() =>
-    JSON.parse(localStorage.getItem('daybydone.v1.' + (localStorage.getItem('daybydone.v1.mode') || 'demo'))),
+    navigator.locks.request('daybydone.v1.write', () =>
+      JSON.parse(
+        localStorage.getItem('daybydone.v1.' + (localStorage.getItem('daybydone.v1.mode') || 'demo')),
+      ),
+    ),
   )
 try {
   await mkdir('output/playwright', { recursive: true })
@@ -129,6 +133,7 @@ try {
   await click('Добавить запись')
   const note = 'Написала статью. Научилась оформлять ссылки. Завтра проверю текст.'
   await p.locator('.jd-main-text').fill(note)
+  await p.locator('.jd-saved').waitFor()
   await p.reload()
   await click('Открыть черновик')
   assert.equal(await p.locator('.jd-main-text').inputValue(), note)

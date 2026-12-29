@@ -9,7 +9,7 @@ const app = await preview({
 })
 try {
   const { port } = app.httpServer.address()
-  for (const suite of ['browser', 'journal', 'journey', 'analytics']) {
+  for (const suite of ['browser', 'journal', 'journey', 'analytics', 'tabs']) {
     const proc = spawn(process.execPath, ['tests/' + suite + '.mjs'], {
       stdio: 'inherit',
       env: { ...process.env, DAYBYDONE_URL: 'http://127.0.0.1:' + port + '/DayByDone/' },

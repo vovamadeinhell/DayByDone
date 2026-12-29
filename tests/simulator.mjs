@@ -178,7 +178,7 @@ try {
       const result =
         input.action === 'analyze'
           ? {
-              tasks: ['Проверить интерфейс'],
+              tasks: [attempt === 2 ? 'Проверить интерфейс' : 'Проверить типы'],
               achievements: [],
               skills: ['Figma'],
               next: [],
@@ -222,6 +222,17 @@ try {
   await app.getByText(/GigaChat не успел ответить/).waitFor()
   assert.equal(await editor.inputValue(), 'Проверил интерфейс в Figma')
   await btn('Разобрать с GigaChat').click()
+  const task = app.getByLabel('Выполненные задачи 1', { exact: true })
+  await task.waitFor()
+  assert.equal(await task.inputValue(), 'Проверить интерфейс')
+  await btn('Добавить в раздел «Выполненные задачи»').click()
+  await app.getByLabel('Выполненные задачи 2', { exact: true }).fill('Вручную')
+  await btn('К тексту').click()
+  await editor.fill('Проверил типы в проекте')
+  await btn('Разобрать с GigaChat').click()
+  await task.waitFor()
+  assert.equal(await task.inputValue(), 'Вручную')
+  assert.equal(await app.getByLabel('Выполненные задачи 2', { exact: true }).inputValue(), 'Проверить типы')
   await btn('Подтвердить и сохранить').click()
   await waitSaved()
   assert.ok(source)
@@ -236,7 +247,7 @@ try {
   await app.getByText('Мой план · 0').waitFor()
   await btn('Добавить в мой план').click()
   await waitSaved()
-  assert.deepEqual(calls, ['analyze', 'analyze', 'ask', 'suggest'])
+  assert.deepEqual(calls, ['analyze', 'analyze', 'analyze', 'ask', 'suggest'])
   await p.reload()
   await btn('Настройки').click()
   const latest = p.waitForEvent('download')
@@ -244,6 +255,9 @@ try {
   const copy = JSON.parse(await readFile(await (await latest).path(), 'utf-8'))
   assert.deepEqual(copy.planSources, [{ title: 'Показать прототип', entryId: source }])
   assert.deepEqual(copy.entries[0].skills, ['Figma'])
+  assert.deepEqual(copy.entries[0].tasks, ['Вручную', 'Проверить типы'])
+  assert.equal(copy.entries[0].text, 'Проверил типы в проекте')
+  assert.equal(Object.hasOwn(copy.entries[0], 'suggested'), false)
   console.log('OK · Тестовый ответ ИИ · согласие, таймаут, повтор, вопрос, источник и подтверждение плана')
   assert.deepEqual(errors, [])
   console.log(

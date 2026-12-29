@@ -20,11 +20,26 @@ export function Portfolio() {
   const period = usePeriod('Всё время')
   const [selected, select] = useState<string[] | null>(null)
   const [format, setFormat] = useState<OutputFormat>(formats[0])
+  const [includeSources, setIncludeSources] = useState(false)
   const [result, edit] = useState<string | null>(null)
   const [original, keep] = useState('')
   const ref = useRef<HTMLTextAreaElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const editing = result !== null
+  const dirty = editing && result !== original
+  useLayoutEffect(() => {
+    if (!dirty) return
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault()
+      event.returnValue = true
+    }
+    useApp.setState({ portfolioDirty: true })
+    window.addEventListener('beforeunload', warn)
+    return () => {
+      window.removeEventListener('beforeunload', warn)
+      useApp.setState({ portfolioDirty: false })
+    }
+  }, [dirty])
   useLayoutEffect(() => {
     content.current?.closest('.sheet-body')?.scrollTo(0, 0)
   }, [editing])
@@ -43,7 +58,7 @@ export function Portfolio() {
   const entries = selectedSources(sources, selected)
   function compose() {
     if (!entries.length) return
-    const text = portfolioText(entries, data.projects, period.range, format)
+    const text = portfolioText(entries, data.projects, period.range, format, includeSources)
     edit(text)
     keep(text)
   }
@@ -58,8 +73,7 @@ export function Portfolio() {
     }
   }
   function back() {
-    if (result === original || window.confirm('Вернуться к выбору? Правки в тексте будут потеряны.'))
-      edit(null)
+    if (!dirty || window.confirm('Вернуться к выбору? Правки в тексте будут потеряны.')) edit(null)
   }
   return (
     <Sheet
@@ -185,6 +199,19 @@ export function Portfolio() {
                     </button>
                   ))}
                 </div>
+                <label className="row">
+                  <input
+                    type="checkbox"
+                    checked={includeSources}
+                    onChange={(e) => setIncludeSources(e.target.checked)}
+                  />
+                  <span>
+                    Включить источники
+                    <span className="block small muted">
+                      В конце текста появятся даты записей и решений без ссылок на дневник.
+                    </span>
+                  </span>
+                </label>
                 <p className="small muted">Записей для черновика — {entries.length}</p>
               </>
             )}

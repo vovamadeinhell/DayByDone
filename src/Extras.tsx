@@ -153,7 +153,7 @@ function Plan() {
       <div className="stack">
         <form
           className="row"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault()
             const title = value.trim()
             if (!title) return
@@ -161,7 +161,7 @@ function Plan() {
               toast('Этот шаг уже в плане')
               return
             }
-            if (update({ plan: [...data.plan, title] })) set('')
+            if (await update({ plan: [...data.plan, title] })) set('')
           }}
         >
           <input
@@ -287,13 +287,13 @@ function Ideas({ requested }: { requested?: string }) {
             </div>
             <button
               className="btn primary"
-              onClick={() => {
+              onClick={async () => {
                 if (planned) {
                   open('plan')
                   return
                 }
                 if (
-                  update({
+                  await update({
                     plan: [...data.plan, item.title],
                     ...(entry
                       ? {
@@ -341,8 +341,8 @@ function Ideas({ requested }: { requested?: string }) {
               </button>
               <button
                 className="chip"
-                onClick={() => {
-                  if (update({ dismissed: [...data.dismissed, item.title] })) {
+                onClick={async () => {
+                  if (await update({ dismissed: [...data.dismissed, item.title] })) {
                     show(false)
                     set(0)
                     explain(false)
@@ -525,8 +525,8 @@ export default function Extras({ panel, id }: Layer) {
             <p>Сохранить сегодняшний день как день отдыха? Остальные записи останутся в дневнике.</p>
             <button
               className="btn primary"
-              onClick={() => {
-                if (saveEntry({ ...emptyEntry(today()), text: 'Сегодня отдыхаю', rest: true })) {
+              onClick={async () => {
+                if (await saveEntry({ ...emptyEntry(today()), text: 'Сегодня отдыхаю', rest: true })) {
                   close()
                   toast('День отдыха сохранён')
                 }
